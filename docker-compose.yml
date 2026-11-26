@@ -1,0 +1,26 @@
+services:
+  mini-redis:
+    build:
+      context: .
+      args:
+        # Override to use a registry mirror, e.g. PYTHON_IMAGE=mirror.example/python:3.12-slim
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+    image: mini-redis:latest
+    container_name: mini-redis
+    restart: unless-stopped
+    # Bound to localhost on the host on purpose: the server has no
+    # authentication or TLS and must not be exposed to a network.
+    ports:
+      - "127.0.0.1:${MINI_REDIS_HOST_PORT:-6379}:6379"
+    environment:
+      MINI_REDIS_LOG_FORMAT: json
+      MINI_REDIS_SAVE_INTERVAL_SECONDS: "60"
+      MINI_REDIS_AOF_ENABLED: "${MINI_REDIS_AOF_ENABLED:-false}"
+      MINI_REDIS_MAX_CLIENTS: "1000"
+    volumes:
+      - mini-redis-data:/data
+    # Gives the server time to finish its final snapshot on `docker compose down`.
+    stop_grace_period: 20s
+
+volumes:
+  mini-redis-data:

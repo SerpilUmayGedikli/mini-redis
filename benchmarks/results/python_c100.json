@@ -1,0 +1,72 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpu_count": 2,
+    "machine": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "mem_total": "8216208 kB"
+  },
+  "results": [
+    {
+      "target": "mini",
+      "workload": "set",
+      "clients": 100,
+      "requests": 30000,
+      "pipeline": 1,
+      "duration_s": 0.603,
+      "throughput_ops": 49724.0,
+      "avg_ms": 1.975,
+      "p50_ms": 1.914,
+      "p95_ms": 2.476,
+      "p99_ms": 3.156,
+      "max_ms": 3.922,
+      "errors": 0
+    },
+    {
+      "target": "mini",
+      "workload": "get",
+      "clients": 100,
+      "requests": 30000,
+      "pipeline": 1,
+      "duration_s": 0.701,
+      "throughput_ops": 42804.7,
+      "avg_ms": 2.301,
+      "p50_ms": 2.249,
+      "p95_ms": 2.9,
+      "p99_ms": 3.461,
+      "max_ms": 5.981,
+      "errors": 0
+    },
+    {
+      "target": "redis",
+      "workload": "set",
+      "clients": 100,
+      "requests": 30000,
+      "pipeline": 1,
+      "duration_s": 1.302,
+      "throughput_ops": 23044.1,
+      "avg_ms": 4.291,
+      "p50_ms": 4.258,
+      "p95_ms": 4.912,
+      "p99_ms": 5.694,
+      "max_ms": 7.46,
+      "errors": 0
+    },
+    {
+      "target": "redis",
+      "workload": "get",
+      "clients": 100,
+      "requests": 30000,
+      "pipeline": 1,
+      "duration_s": 1.282,
+      "throughput_ops": 23407.7,
+      "avg_ms": 4.224,
+      "p50_ms": 4.284,
+      "p95_ms": 4.866,
+      "p99_ms": 5.341,
+      "max_ms": 5.778,
+      "errors": 0
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+# Mini Redis has no runtime dependencies: it uses only the Python standard library.

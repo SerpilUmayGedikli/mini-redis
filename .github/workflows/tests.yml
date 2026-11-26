@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint, format & type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check --output-format=github .
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Mypy (strict)
+        run: mypy
+
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Unit, integration and concurrency tests with coverage gate
+        run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+      - name: End-to-end acceptance script (real process, restart, SIGTERM)
+        run: python scripts/integration_test.py
+      - name: Benchmark smoke run (small, checks the tool works)
+        run: |
+          python -m mini_redis --port 6390 --no-persistence --log-level WARNING &
+          for i in $(seq 1 20); do python -m mini_redis.healthcheck --port 6390 && break; sleep 0.5; done
+          python benchmarks/benchmark.py --target mini=127.0.0.1:6390 --clients 4 --requests 2000
+      - name: Upload coverage report
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  redis-cli:
+    name: Compatibility with official redis-cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y redis-tools
+      - name: redis-cli smoke test
+        run: |
+          python -m mini_redis --port 6390 --data-dir "$RUNNER_TEMP/data" &
+          for i in $(seq 1 20); do redis-cli -p 6390 PING && break; sleep 0.5; done
+          test "$(redis-cli -p 6390 PING)" = "PONG"
+          test "$(redis-cli -p 6390 SET greeting hello)" = "OK"
+          test "$(redis-cli -p 6390 GET greeting)" = "hello"
+          test "$(redis-cli -p 6390 EXPIRE greeting 100)" = "1"
+          test "$(redis-cli -p 6390 TTL greeting)" -gt 0
+          test "$(redis-cli -p 6390 DEL greeting)" = "1"
+          test "$(redis-cli -p 6390 SAVE)" = "OK"
+
+  docker:
+    name: Docker build & container test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate compose file
+        run: docker compose config -q
+      - name: Build and start with docker compose
+        run: docker compose up --build -d
+      - name: Wait for the container health check
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' mini-redis)
+            echo "health: $status"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Acceptance checks against the container
+        run: python scripts/integration_test.py --port 6379
+      - name: Data survives a container restart
+        run: |
+          python - <<'EOF'
+          import asyncio
+          from mini_redis.client import AsyncClient
+          async def main():
+              async with await AsyncClient.connect(port=6379) as c:
+                  assert await c.execute("SET", "ci:persist", "yes") is not None
+          asyncio.run(main())
+          EOF
+          docker compose restart
+          sleep 5
+          python - <<'EOF'
+          import asyncio
+          from mini_redis.client import AsyncClient
+          async def main():
+              async with await AsyncClient.connect(port=6379) as c:
+                  assert await c.execute("GET", "ci:persist") == b"yes"
+          asyncio.run(main())
+          EOF
+      - name: Show logs
+        if: always()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down -v

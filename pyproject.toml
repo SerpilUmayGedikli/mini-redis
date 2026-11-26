@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-redis"
+version = "1.0.0"
+description = "A Redis-inspired in-memory key-value server built with Python asyncio (educational subset of Redis)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Framework :: AsyncIO",
+    "Topic :: Database :: Database Engines/Servers",
+]
+
+[project.scripts]
+mini-redis = "mini_redis.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mini_redis*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["mini_redis"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "N"]
+ignore = [
+    "PLR2004",  # magic values are clearer than constants in protocol code/tests
+    "PLR0911",  # dispatch functions legitimately have many returns
+    "PLR0913",
+    "PLR0912",
+    "ASYNC109", # explicit timeout parameters are intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR0915", "S101"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["mini_redis"]
